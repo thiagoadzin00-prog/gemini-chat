@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini Chat</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      background: #212121;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      color: #ececf1;
+    }
+    .chat-header {
+      background: #171717;
+      padding: 14px 20px;
+      text-align: center;
+      border-bottom: 1px solid #2f2f2f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .chat-header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #ececf1;
+    }
+    .chat-header span {
+      font-size: 13px;
+      color: #8e8ea0;
+      font-weight: 400;
+    }
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .chat-messages::-webkit-scrollbar { width: 6px; }
+    .chat-messages::-webkit-scrollbar-thumb { background: #424242; border-radius: 10px; }
+    .message-row {
+      display: flex;
+      padding: 16px 20px;
+      border-bottom: 1px solid transparent;
+    }
+    .message-row.user {
+      background: #212121;
+    }
+    .message-row.bot {
+      background: #2a2a2a;
+    }
+    .message-content {
+      max-width: 800px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .avatar.user-avatar {
+      background: #5436da;
+    }
+    .avatar.bot-avatar {
+      background: #10a37f;
+    }
+    .text {
+      font-size: 15.5px;
+      line-height: 1.7;
+      color: #ececf1;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-x: auto;
+      min-width: 0;
+    }
+    .text p { margin-bottom: 10px; }
+    .text p:last-child { margin-bottom: 0; }
+    .text strong { font-weight: 600; color: #ececf1; }
+    .text em { font-style: italic; }
+    .text ul, .text ol { margin: 8px 0; padding-left: 24px; }
+    .text li { margin-bottom: 4px; }
+    .text h1, .text h2, .text h3, .text h4 { margin: 16px 0 8px; font-weight: 600; }
+    .text h3 { font-size: 16px; color: #d1d5db; }
+    .text code {
+      background: #343541;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: 'Courier New', monospace;
+    }
+    .message-row.loading .text::after {
+      content: '';
+      display: inline-block;
+      width: 8px;
+      height: 18px;
+      background: #ececf1;
+      animation: blink 1s infinite;
+      margin-left: 2px;
+      vertical-align: text-bottom;
+    }
+    @keyframes blink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+    .chat-input-area {
+      padding: 16px 20px 20px;
+      background: #212121;
+      border-top: 1px solid #2f2f2f;
+    }
+    .input-wrapper {
+      max-width: 800px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+      background: #2f2f2f;
+      border: 1px solid #3f3f46;
+      border-radius: 14px;
+      padding: 8px 12px;
+      align-items: center;
+    }
+    .input-wrapper:focus-within {
+      border-color: #8e8ea0;
+    }
+    .chat-input-area input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: #ececf1;
+      font-size: 15px;
+      outline: none;
+      padding: 6px 4px;
+      font-family: inherit;
+    }
+    .chat-input-area input::placeholder { color: #8e8ea0; }
+    .chat-input-area button {
+      background: transparent;
+      border: none;
+      color: #8e8ea0;
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 20px;
+      transition: 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .chat-input-area button:hover { color: #ececf1; background: #3f3f46; }
+    .chat-input-area button:disabled { opacity: 0.3; cursor: not-allowed; }
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #8e8ea0;
+      text-align: center;
+      padding: 40px;
+      gap: 8px;
+    }
+    .empty-state .logo {
+      font-size: 48px;
+      margin-bottom: 8px;
+    }
+    .empty-state h2 { font-size: 24px; font-weight: 600; color: #ececf1; }
+    .empty-state p { font-size: 15px; max-width: 400px; color: #8e8ea0; }
+    .disclaimer {
+      text-align: center;
+      padding: 8px 20px 12px;
+      font-size: 12px;
+      color: #565869;
+      background: #212121;
+    }
+  </style>
+</head>
+<body>
+
+<div class="chat-header">
+  <h1>Gemini Chat <span>— 3.5 Flash</span></h1>
+</div>
+
+<div class="chat-messages" id="chatMessages">
+  <div class="empty-state" id="emptyState">
+    <div class="logo">✨</div>
+    <h2>Como posso ajudar?</h2>
+    <p>Pergunte qualquer coisa. Estou aqui para conversar sem limites.</p>
+  </div>
+</div>
+
+<div class="chat-input-area">
+  <div class="input-wrapper">
+    <input type="text" id="userInput" placeholder="Envie uma mensagem..." autofocus />
+    <button id="sendBtn">➤</button>
+  </div>
+</div>
+<div class="disclaimer">Gemini 3.5 Flash • Ilimitado • By HackerAI</div>
+
+<script>
+  const API_KEY = "AQ.Ab8RN6InB9i2o6EaNx5-n2XpHOSTrQebgAxtCKDzACnU9DMlcg";
+  const MODEL = "gemini-3.5-flash";
+  const API_URL = "https://generativelanguage.googleapis.com/v1/interactions";
+
+  const messagesEl = document.getElementById("chatMessages");
+  const emptyState = document.getElementById("emptyState");
+  const inputEl = document.getElementById("userInput");
+  const sendBtn = document.getElementById("sendBtn");
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  function renderMarkdown(text) {
+    // Configura o marked pra renderizar bonito
+    return marked.parse(text, {
+      breaks: true,
+      gfm: true
+    });
+  }
+
+  function addMessage(text, sender) {
+    emptyState.style.display = "none";
+    
+    const row = document.createElement("div");
+    row.className = `message-row ${sender}`;
+    
+    const content = document.createElement("div");
+    content.className = "message-content";
+    
+    const avatar = document.createElement("div");
+    avatar.className = `avatar ${sender}-avatar`;
+    avatar.textContent = sender === "user" ? "👤" : "✨";
+    
+    const textDiv = document.createElement("div");
+    textDiv.className = "text";
+    
+    if (sender === "bot" && text !== "Pensando") {
+      textDiv.innerHTML = renderMarkdown(text);
+    } else {
+      textDiv.textContent = text;
+    }
+    
+    content.appendChild(avatar);
+    content.appendChild(textDiv);
+    row.appendChild(content);
+    messagesEl.appendChild(row);
+    
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return row;
+  }
+
+  function removeLoading() {
+    const loading = document.querySelector(".message-row.loading");
+    if (loading) loading.remove();
+  }
+
+  async function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text) return;
+
+    inputEl.value = "";
+    sendBtn.disabled = true;
+
+    addMessage(text, "user");
+    
+    const loadingRow = addMessage("Pensando", "bot");
+    loadingRow.classList.add("loading");
+
+    try {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": API_KEY,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: MODEL,
+          input: text
+        })
+      });
+
+      if (!response.ok) {
+        const err = await response.text();
+        removeLoading();
+        addMessage(`**Erro ${response.status}:** ${escapeHtml(err)}`, "bot");
+        return;
+      }
+
+      const data = await response.json();
+
+      let reply = "";
+      if (data.steps) {
+        for (const step of data.steps) {
+          if (step.content) {
+            for (const c of step.content) {
+              if (c.text) reply += c.text;
+            }
+          }
+        }
+      } else if (data.output_text) {
+        reply = data.output_text;
+      } else {
+        reply = "```json\n" + JSON.stringify(data, null, 2) + "\n```";
+      }
+
+      removeLoading();
+      addMessage(reply || "Não entendi. Pode reformular?", "bot");
+    } catch (error) {
+      removeLoading();
+      addMessage(`**Erro de conexão:** ${escapeHtml(error.message)}`, "bot");
+    } finally {
+      sendBtn.disabled = false;
+      inputEl.focus();
+    }
+  }
+
+  sendBtn.addEventListener("click", sendMessage);
+  inputEl.addEventListener("keypress", (e) => {
+    if (e.key === " enter") sendMessage();
+  });
+</script>
+
+</body>
+</html>
